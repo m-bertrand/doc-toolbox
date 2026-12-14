@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
-APP_NAME="${1:-DocToolbox}"
+APP_NAME="${1:-Doc Toolbox}"
 APP_BUNDLE="/Applications/${APP_NAME}.app"
 
 # Sélection d'une version de Python disposant de binaires précompilés

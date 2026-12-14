@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 
 from tools import TOOLS
 
-APP_NAME = os.environ.get("DOCTOOLBOX_NAME", "DocToolbox")
+APP_NAME = os.environ.get("DOCTOOLBOX_NAME", "Doc Toolbox")
 ICON_PATH = Path(__file__).parent / "AppIcon.icns"
 
 
