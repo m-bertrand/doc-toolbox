@@ -8,8 +8,7 @@ __pycache__/
 .DS_Store
 *.log
 
-# Icône compilée (régénérée par install_app.sh si icon.png est présent)
-AppIcon.icns
+
 
 # Éviter de commiter accidentellement des documents personnels
 *.pdf
