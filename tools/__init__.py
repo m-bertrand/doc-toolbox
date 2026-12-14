@@ -194,3 +194,83 @@ TOOLS = [
         ],
     },
 ]
+
+from . import scan_recent_pdfs
+
+TOOLS = [
+    *TOOLS,
+    {
+        "name": "Nouveaux PDF (Drive)",
+        "description": (
+            "Scanne Philosophie, SES et Recherche pour lister et copier dans un dossier dédié "
+            "de Téléchargements les PDF ajoutés depuis une date donnée."
+        ),
+        "runner": scan_recent_pdfs.run,
+        "mode": "batch",
+        "allow_empty_files": True,
+        "extensions": [],
+        "options": [
+            {
+                "key": "since_date",
+                "label": "Depuis la date",
+                "type": "str",
+                "default": scan_recent_pdfs.get_default_since_date(),
+                "placeholder": "JJ/MM/AAAA, AAAA-MM-JJ ou ex. 7j",
+            },
+            {
+                "key": "scan_philo",
+                "label": "Scanner Philosophie",
+                "type": "bool",
+                "default": True,
+            },
+            {
+                "key": "scan_ses",
+                "label": "Scanner SES",
+                "type": "bool",
+                "default": True,
+            },
+            {
+                "key": "scan_recherche",
+                "label": "Scanner Recherche",
+                "type": "bool",
+                "default": True,
+            },
+            {
+                "key": "date_mode",
+                "label": "Critère de date",
+                "type": "choice",
+                "choices": [
+                    scan_recent_pdfs.DATE_MODE_ADDED,
+                    scan_recent_pdfs.DATE_MODE_MODIFIED,
+                    scan_recent_pdfs.DATE_MODE_CREATED,
+                ],
+                "default": scan_recent_pdfs.DATE_MODE_ADDED,
+            },
+            {
+                "key": "copy_to_folder",
+                "label": "Copier les PDF dans un dossier dédié (Téléchargements)",
+                "type": "bool",
+                "default": True,
+            },
+            {
+                "key": "staging_name",
+                "label": "Nom du dossier de copie",
+                "type": "str",
+                "default": scan_recent_pdfs.get_default_staging_name(),
+                "placeholder": "PDFs_a_envoyer_Drive_AAAA-MM-JJ",
+            },
+            {
+                "key": "export_md",
+                "label": "Générer une check-list Markdown (00_liste_pdfs.md)",
+                "type": "bool",
+                "default": True,
+            },
+            {
+                "key": "save_marker",
+                "label": "Mémoriser aujourd'hui comme dernier point de synchro",
+                "type": "bool",
+                "default": False,
+            },
+        ],
+    },
+]
