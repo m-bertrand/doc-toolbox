@@ -1,0 +1,17 @@
+# Environnement virtuel et caches Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Fichiers macOS et journaux locaux
+.DS_Store
+*.log
+
+# Icône compilée (régénérée par install_app.sh si icon.png est présent)
+AppIcon.icns
+
+# Éviter de commiter accidentellement des documents personnels
+*.pdf
+*.rtf
+*.skim
