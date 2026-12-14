@@ -49,9 +49,9 @@ if [[ -f "$REPO_DIR/icon.png" && ! -f "$REPO_DIR/AppIcon.icns" ]]; then
     rm -rf "$ICONSET_DIR"
     mkdir -p "$ICONSET_DIR"
     for size in 16 32 128 256 512; do
-        sips -s format png -z $size$size "$REPO_DIR/icon.png" --out "$ICONSET_DIR/icon_${size}x${size}.png" >/dev/null
+        sips -s format png -z $size $size "$REPO_DIR/icon.png" --out "$ICONSET_DIR/icon_${size}x${size}.png" >/dev/null
         double=$((size * 2))
-        sips -s format png -z $double$double "$REPO_DIR/icon.png" --out "$ICONSET_DIR/icon_${size}x${size}@2x.png" >/dev/null
+        sips -s format png -z $double $double "$REPO_DIR/icon.png" --out "$ICONSET_DIR/icon_${size}x${size}@2x.png" >/dev/null
     done
     iconutil -c icns "$ICONSET_DIR" -o "$REPO_DIR/AppIcon.icns"
     rm -rf "$ICONSET_DIR"
