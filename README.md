@@ -1,3 +1,4 @@
+```markdown
 # doc-toolbox
 
 [English](#english) · [Français](#français)
@@ -6,7 +7,7 @@
 
 ## English
 
-A local, modular macOS desktop utility built with **Python** and **PySide6** to centralize everyday PDF, RTF, Skim, and Markdown document workflows through a single drag-and-drop interface.
+A local, modular macOS desktop utility built with **Python** and **PySide6** to centralize everyday PDF, RTF, Skim, Markdown, and Google Drive staging workflows through a single drag-and-drop interface.
 
 Everything runs offline on your machine. Adding a new tool requires only a Python module in `tools/` and one entry in `tools/__init__.py`—no app recompilation needed.
 
@@ -21,10 +22,11 @@ Everything runs offline on your machine. Adding a new tool requires only a Pytho
 | **Unlock / clean PDF** | `qpdf` + `PyMuPDF` | Removes copy/print restrictions, strips metadata (including XMP), and cleans/compresses internal streams. |
 | **Skim annotations** | `osascript` + `plistlib` | Auto-saves open PDFs in Skim and exports sorted `.skim` annotations to RTF and/or Markdown (also supports dropped `.skim`/`.pdf` files). |
 | **Convert to Markdown** | `PyMuPDF` + `textutil` | Converts PDF and RTF files to Markdown while preserving bold, italic, underline, and CSS colors. |
+| **Recent PDFs (Drive)** | `mdls` + `shutil` | Scans configured download folders for recent PDFs, copies them into a dated staging folder with a Markdown checklist, and remembers the last sync date (`~/.doc_toolbox_pdf_scan.json`). |
 
 ### Requirements
 
-- **macOS** (uses native `textutil`, `osascript`, `sips`, and `iconutil`)
+- **macOS** (uses native `textutil`, `osascript`, `mdls`, `sips`, and `iconutil`)
 - **Python 3.12 or 3.13** (`brew install python@3.12` recommended for prebuilt binary wheels)
 - **qpdf** (`brew install qpdf`)
 - **Skim** *(optional, only required for the Skim annotations module)*
@@ -32,15 +34,17 @@ Everything runs offline on your machine. Adding a new tool requires only a Pytho
 ### Installation
 
 ```bash
-git clone https://github.com/m-bertrand/doc-toolbox.git
+git clone [https://github.com/m-bertrand/doc-toolbox.git](https://github.com/m-bertrand/doc-toolbox.git)
 cd doc-toolbox
 ./install_app.sh
+
 ```
 
 To install the launcher under a custom macOS application name:
 
 ```bash
 ./install_app.sh "MyToolbox"
+
 ```
 
 The script creates a local `.venv`, installs dependencies from `requirements.txt`, builds `AppIcon.icns` if a square `icon.png` is placed at the repository root, and creates the `.app` launcher in `/Applications`.
@@ -49,6 +53,7 @@ You can also run the app directly without creating a launcher:
 
 ```bash
 .venv/bin/python app.py
+
 ```
 
 ### Project structure
@@ -58,7 +63,7 @@ doc-toolbox/
 ├── app.py                     # PySide6 desktop GUI
 ├── install_app.sh             # One-step macOS setup & .app launcher generator
 ├── requirements.txt           # Python dependencies
-├── icon.png                   # Optional custom app icon (square PNG)
+├── icon.png                   # Optional custom app icon (square PNG; not tracked if ignored)
 └── tools/
     ├── __init__.py            # Tool registry (UI tabs and options)
     ├── split_pdf.py
@@ -67,7 +72,9 @@ doc-toolbox/
     ├── split_spreads.py
     ├── unlock_clean_pdf.py
     ├── skim_annotations.py
-    └── doc_to_md.py
+    ├── doc_to_md.py
+    └── scan_recent_pdfs.py
+
 ```
 
 ### Extending the toolbox
@@ -78,21 +85,22 @@ doc-toolbox/
 
 ### Troubleshooting
 
-- **Skim automation prompt:** on first run of *Annotations Skim*, allow macOS Automation access (*System Settings → Privacy & Security → Automation*).
-- **Launch errors:** check `error.log` at the root of the repository.
+* **Skim automation prompt:** on first run of *Annotations Skim*, allow macOS Automation access (*System Settings → Privacy & Security → Automation*).
+* **App icon on a fresh clone:** `AppIcon.icns` is ignored by `.gitignore`; place a square `icon.png` at the repo root before running `./install_app.sh`.
+* **Launch errors:** check `error.log` at the root of the repository.
 
 ---
 
 ## Français
 
-Une boîte à outils locale et modulaire pour **macOS** (Python + PySide6) qui centralise les traitements courants de fichiers PDF, RTF, Skim et Markdown dans une interface unique à glisser-déposer.
+Une boîte à outils locale et modulaire pour **macOS** (Python + PySide6) qui centralise les traitements courants de fichiers PDF, RTF, Skim, Markdown et la préparation d'envois Google Drive dans une interface unique à glisser-déposer.
 
 Tout s'exécute hors ligne sur votre machine. Ajouter un outil consiste à déposer un fichier Python dans `tools/` et à le déclarer dans `tools/__init__.py`, sans jamais recompiler d'application.
 
 ### Outils inclus
 
 | Outil | Moteur | Fonction |
-| :--- | :--- | :--- |
+| --- | --- | --- |
 | **Découper un PDF** | `qpdf` | Divise un PDF volumineux en blocs équilibrés (100 pages max par défaut), prêts à être envoyés à une IA. |
 | **Fusionner des PDF** | `PyMuPDF` | Assemble les fichiers dans l'ordre exact de la liste (réordonnable à la souris) avec création optionnelle de signets dans le sommaire. |
 | **Extraire / supprimer des pages** | `PyMuPDF` | Isole ou retire des plages de pages libres (ex. `1-12, 45, 78-fin`). |
@@ -100,26 +108,29 @@ Tout s'exécute hors ligne sur votre machine. Ajouter un outil consiste à dépo
 | **Déverrouiller / nettoyer PDF** | `qpdf` + `PyMuPDF` | Supprime les restrictions (copie/impression), efface les métadonnées (y compris XMP) et assainit la structure du fichier. |
 | **Annotations Skim** | `osascript` + `plistlib` | Sauvegarde automatiquement les PDF ouverts dans Skim et exporte leurs annotations `.skim` triées par page en RTF et/ou Markdown (fonctionne aussi sur des fichiers déposés). |
 | **Convertir en Markdown** | `PyMuPDF` + `textutil` | Convertit les fichiers PDF et RTF en Markdown en préservant le gras, l'italique, le soulignement et les couleurs CSS. |
+| **Nouveaux PDF (Drive)** | `mdls` + `shutil` | Scanne les dossiers de téléchargement configurés, copie les PDF récents dans un dossier daté avec une check-list Markdown et mémorise la dernière synchro (`~/.doc_toolbox_pdf_scan.json`). |
 
 ### Prérequis
 
-- **macOS** (s'appuie sur `textutil`, `osascript`, `sips` et `iconutil`)
-- **Python 3.12 ou 3.13** (`brew install python@3.12` recommandé pour profiter des binaires précompilés)
-- **qpdf** (`brew install qpdf`)
-- **Skim** *(optionnel, uniquement pour le module d'annotations Skim)*
+* **macOS** (s'appuie sur `textutil`, `osascript`, `mdls`, `sips` et `iconutil`)
+* **Python 3.12 ou 3.13** (`brew install python@3.12` recommandé pour profiter des binaires précompilés)
+* **qpdf** (`brew install qpdf`)
+* **Skim** *(optionnel, uniquement pour le module d'annotations Skim)*
 
 ### Installation
 
 ```bash
-git clone https://github.com/m-bertrand/doc-toolbox.git
+git clone [https://github.com/m-bertrand/doc-toolbox.git](https://github.com/m-bertrand/doc-toolbox.git)
 cd doc-toolbox
 ./install_app.sh
+
 ```
 
 Pour installer le lanceur sous un nom personnalisé dans `/Applications` :
 
 ```bash
 ./install_app.sh "MonAtelier"
+
 ```
 
 Le script crée un environnement virtuel `.venv`, installe `requirements.txt`, génère `AppIcon.icns` si une image carrée `icon.png` est placée à la racine du dépôt, puis installe le lanceur `.app` dans `/Applications`.
@@ -128,7 +139,8 @@ Pour lancer l'interface directement depuis le terminal sans créer de lanceur :
 
 ```bash
 .venv/bin/python app.py
-```
+
+
 
 ### Structure du projet
 
@@ -146,7 +158,9 @@ doc-toolbox/
     ├── split_spreads.py
     ├── unlock_clean_pdf.py
     ├── skim_annotations.py
-    └── doc_to_md.py
+    ├── doc_to_md.py
+    └── scan_recent_pdfs.py
+
 ```
 
 ### Ajouter un nouvel outil
@@ -157,5 +171,7 @@ doc-toolbox/
 
 ### Dépannage
 
-- **Autorisation Skim :** lors de la première utilisation d'*Annotations Skim*, acceptez la demande d'automatisation macOS (*Réglages Système → Confidentialité et sécurité → Automatisation*).
-- **Erreur au lancement :** consultez le fichier `error.log` généré à la racine du dépôt.
+* **Autorisation Skim :** lors de la première utilisation d'*Annotations Skim*, acceptez la demande d'automatisation macOS (*Réglages Système → Confidentialité et sécurité → Automatisation*).
+* **Icône sur un nouveau clone :** `AppIcon.icns` étant ignoré par `.gitignore`, placez un `icon.png` carré à la racine avant de lancer `./install_app.sh`.
+* **Erreur au lancement :** consultez le fichier `error.log` généré à la racine du dépôt.
+
