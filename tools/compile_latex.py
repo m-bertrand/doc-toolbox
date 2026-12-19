@@ -44,6 +44,33 @@ def run(file_path: str, options: dict, log) -> str:
                 p.unlink()
         log("Nettoyage des fichiers biblatex (.bbl, .bcf, .run.xml).")
 
+    if options.get("quick_mode", False):
+        log(f"Compilation rapide (passe unique LuaLaTeX) : {tex_path.name}")
+        rc, _ = _run_cmd(
+            ["lualatex", "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
+            cwd,
+            log,
+        )
+        if rc != 0:
+            if log_file.exists():
+                lines = log_file.read_text(encoding="utf-8", errors="replace").splitlines()
+                for i, line in enumerate(lines):
+                    if line.startswith("!"):
+                        log("\n".join(lines[i : i + 3]))
+            raise RuntimeError("Erreur critique lors de la compilation rapide LuaLaTeX.")
+        if options.get("clean_aux", False):
+            exts = (
+                ".aux", ".log", ".out", ".toc", ".lof", ".lot",
+                ".bcf", ".blg", ".run.xml", ".idx", ".ilg", ".ind",
+                ".nav", ".snm", ".vrb", ".fdb_latexmk", ".fls",
+            )
+            for ext in exts:
+                p = cwd / f"{base}{ext}"
+                if p.exists():
+                    p.unlink()
+            log("🧹 Fichiers auxiliaires nettoyés.")
+        return str(cwd)
+
     log(f"Passe 1 LuaLaTeX : {tex_path.name}")
     rc, _ = _run_cmd(
         ["lualatex", "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
@@ -55,8 +82,7 @@ def run(file_path: str, options: dict, log) -> str:
             lines = log_file.read_text(encoding="utf-8", errors="replace").splitlines()
             for i, line in enumerate(lines):
                 if line.startswith("!"):
-                    log("
-".join(lines[i : i + 4]))
+                    log("\n".join(lines[i : i + 4]))
         raise RuntimeError("Erreur critique lors de la première passe LuaLaTeX.")
 
     if not options.get("no_bib", False) and bcf_file.exists():

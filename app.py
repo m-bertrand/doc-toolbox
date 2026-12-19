@@ -201,7 +201,7 @@ class ToolboxWindow(QMainWindow):
         self.desc_label.setStyleSheet("color: #666;")
         right.addWidget(self.desc_label)
 
-        drop_hint = QLabel("Glisse-dépose tes fichiers ci-dessous (tu peux aussi les réordonner à la souris) :")
+        drop_hint = QLabel("Glissez-déposez vos fichiers ci-dessous (vous pouvez aussi les réordonner à la souris) :")
         right.addWidget(drop_hint)
 
         self.file_list = FileDropList()
@@ -235,11 +235,19 @@ class ToolboxWindow(QMainWindow):
         self.run_btn.setMinimumHeight(34)
         self.run_btn.clicked.connect(self._run_tool)
 
+        self.quick_latex_btn = QPushButton("QuickLaTeX")
+        self.quick_latex_btn.setMinimumHeight(34)
+        self.quick_latex_btn.setVisible(False)
+        self.quick_latex_btn.clicked.connect(self._run_quick_latex)
+
         self.open_folder_btn = QPushButton("Ouvrir le dossier")
         self.open_folder_btn.setEnabled(False)
+        is_latex = self.current_tool.get("id") == "compile_latex" or self.current_tool.get("runner") == getattr(__import__("tools.compile_latex", fromlist=["run"]), "run", None)
+        self.quick_latex_btn.setVisible(is_latex)
         self.open_folder_btn.clicked.connect(self._open_last_folder)
 
         action_row.addWidget(self.run_btn, 1)
+        action_row.addWidget(self.quick_latex_btn)
         action_row.addWidget(self.open_folder_btn)
         right.addLayout(action_row)
 
@@ -310,10 +318,28 @@ class ToolboxWindow(QMainWindow):
                 values[key] = widget.currentText()
         return values
 
+    def _run_quick_latex(self):
+        files = [self.file_list.item(i).text() for i in range(self.file_list.count())]
+        if not files:
+            self.log_box.append("Ajoutez d'abord au moins un fichier .tex.")
+            return
+        options = self._collect_options()
+        options["quick_mode"] = True
+        options["no_bib"] = True
+        options["no_idx"] = True
+        self._warn_unsupported_files(files)
+        self._set_busy(True)
+        self.log_box.append(f"--- QuickLaTeX ({len(files)} fichier(s)) ---")
+        mode = self.current_tool.get("mode", "per_file")
+        self.worker = WorkerThread(self.current_tool["runner"], files, options, mode=mode)
+        self.worker.log_signal.connect(self.log_box.append)
+        self.worker.finished_signal.connect(self._on_finished)
+        self.worker.start()
+
     def _run_tool(self):
         files = [self.file_list.item(i).text() for i in range(self.file_list.count())]
         if not files and not self.current_tool.get("allow_empty_files", False):
-            self.log_box.append("Ajoute d'abord au moins un fichier.")
+            self.log_box.append("Ajoutez d'abord au moins un fichier.")
             return
 
         self._warn_unsupported_files(files)
@@ -330,6 +356,7 @@ class ToolboxWindow(QMainWindow):
 
     def _set_busy(self, busy: bool):
         self.run_btn.setEnabled(not busy)
+        self.quick_latex_btn.setEnabled(not busy)
         self.tool_list.setEnabled(not busy)
         self.file_list.setAcceptDrops(not busy)
         for w in (self.btn_add, self.btn_up, self.btn_down, self.btn_remove, self.btn_clear):

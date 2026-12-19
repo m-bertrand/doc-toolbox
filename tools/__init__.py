@@ -183,7 +183,7 @@ TOOLS = [
         "id": "doc_to_md",
         "name": "Convertir en Markdown",
         "description": "Convertit des fichiers PDF ou RTF en Markdown en préservant la mise en forme.",
-        "extensions": [".pdf", ".rtf"],
+        "extensions": [".pdf", ".rtf", ".md", ".markdown"],
         "mode": "per_file",
         "runner": doc_to_md.run,
         "options": [
@@ -209,6 +209,7 @@ TOOLS = [
         "mode": "per_file",
         "runner": compile_latex.run,
         "options": [
+            {"key": "quick_mode", "type": "bool", "label": "Compilation rapide (passe unique, quicklatex)", "default": False},
             {
                 "key": "save_drive",
                 "label": "Sauvegarder sur Google Drive (rclone)",
