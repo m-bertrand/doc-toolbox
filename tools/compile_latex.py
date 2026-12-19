@@ -1,8 +1,22 @@
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
+
+
+def _ensure_tex_path() -> None:
+    extra = ["/Library/TeX/texbin", "/opt/homebrew/bin", "/usr/local/bin"]
+    current = os.environ.get("PATH", "")
+    parts = current.split(":") if current else []
+    changed = False
+    for p in extra:
+        if Path(p).is_dir() and p not in parts:
+            parts.insert(0, p)
+            changed = True
+    if changed:
+        os.environ["PATH"] = ":".join(parts)
 
 
 def _run_cmd(cmd: list[str], cwd: Path, log) -> tuple[int, str]:
@@ -20,15 +34,16 @@ def _run_cmd(cmd: list[str], cwd: Path, log) -> tuple[int, str]:
 
 
 def run(file_path: str, options: dict, log) -> str:
+    _ensure_tex_path()
+
     tex_path = Path(file_path).resolve()
     if tex_path.suffix.lower() != ".tex":
         raise ValueError(f"Fichier non .tex : {tex_path.name}")
     if not tex_path.is_file():
         raise FileNotFoundError(f"Fichier introuvable : {tex_path}")
 
-    for binary in ("lualatex", "biber", "makeindex"):
-        if shutil.which(binary) is None and binary == "lualatex":
-            raise RuntimeError("lualatex introuvable dans le PATH.")
+    if shutil.which("lualatex") is None:
+        raise RuntimeError("lualatex introuvable dans le PATH.")
 
     cwd = tex_path.parent
     base = tex_path.stem

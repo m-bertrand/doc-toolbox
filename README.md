@@ -21,7 +21,7 @@ Everything runs offline on your machine. Adding a new tool requires only a Pytho
 | **Unlock / clean PDF** | `qpdf` + `PyMuPDF` | Removes copy/print restrictions, strips metadata (including XMP), and cleans/compresses internal streams. |
 | **Skim annotations** | `osascript` + `plistlib` | Auto-saves open PDFs in Skim and exports sorted `.skim` annotations to RTF and/or Markdown (also supports dropped `.skim`/`.pdf` files). |
 | **Convert to Markdown** | `PyMuPDF` + `textutil` | Converts PDF and RTF files to Markdown while preserving bold, italic, underline, and CSS colors. |
-| **Compile LaTeX** | LuaLaTeX / Biber / `makeindex` | Compiles `.tex` documents with optional auxiliary cleanup and a **QuickLaTeX** button in the UI (skips bibliography/index passes when fast iteration is needed). |
+| **Compile LaTeX** | LuaLaTeX / Biber / `makeindex` | Compiles `.tex` documents (with optional `force_bib`, `clean_aux`, and remote `rclone` backup), plus a **QuickLaTeX** button in the UI (skips bibliography/index passes for fast iteration). |
 | **Recent PDFs (Drive)** | `mdls` + `shutil` | Scans configured download folders for recent PDFs, copies them into a dated staging folder with a Markdown checklist, and remembers the last sync date (`~/.doc_toolbox_pdf_scan.json`). |
 
 ### Requirements
@@ -29,13 +29,14 @@ Everything runs offline on your machine. Adding a new tool requires only a Pytho
 - **macOS** (uses native `textutil`, `osascript`, `mdls`, `sips`, and `iconutil`)
 - **Python 3.12 or 3.13** (`brew install python@3.12` recommended for prebuilt binary wheels)
 - **qpdf** (`brew install qpdf`)
-- **TeX / LuaLaTeX distribution** *(optional, only required for the LaTeX compilation tool)*
+- **TeX / LuaLaTeX distribution** *(optional, only required for the LaTeX compilation tool; `compile_latex.py` automatically prepends `/Library/TeX/texbin`, `/opt/homebrew/bin`, and `/usr/local/bin` to `PATH` when available)*
 - **Skim** *(optional, only required for the Skim annotations module)*
+- **rclone** *(optional, only required if remote Google Drive backup is enabled in LaTeX options)*
 
 ### Installation
 
 ```bash
-git clone [https://github.com/m-bertrand/doc-toolbox.git](https://github.com/m-bertrand/doc-toolbox.git)
+git clone https://github.com/m-bertrand/doc-toolbox.git
 cd doc-toolbox
 ./install_app.sh
 ```
@@ -59,6 +60,7 @@ You can also run the app directly without creating a launcher:
 - **Busy locking & feedback:** During background execution (`WorkerThread`), tool selection, file list editing, drag-and-drop, and option controls are locked; logs display per-file/batch status and a final `OK / error(s)` summary.
 - **Output folder reset:** Switching tools resets the last output folder and disables *Open folder* until a new run finishes with an output path.
 - **Extension warnings:** Dropping or running files outside a tool's declared extensions logs a warning without blocking execution.
+- **QuickLaTeX action:** Shown for the LaTeX compiler tool to run a fast single-pass `lualatex` build (`quick_mode=True`, `no_bib=True`, `no_idx=True`).
 
 ### Project structure
 
@@ -112,7 +114,7 @@ Tout s'exécute hors ligne sur votre machine. Ajouter un outil consiste à dépo
 | **Déverrouiller / nettoyer PDF** | `qpdf` + `PyMuPDF` | Supprime les restrictions (copie/impression), efface les métadonnées (y compris XMP) et assainit la structure du fichier. |
 | **Annotations Skim** | `osascript` + `plistlib` | Sauvegarde automatiquement les PDF ouverts dans Skim et exporte leurs annotations `.skim` triées par page en RTF et/ou Markdown (fonctionne aussi sur des fichiers déposés). |
 | **Convertir en Markdown** | `PyMuPDF` + `textutil` | Convertit les fichiers PDF et RTF en Markdown en préservant le gras, l'italique, le soulignement et les couleurs CSS. |
-| **Compiler LaTeX** | LuaLaTeX / Biber / `makeindex` | Compile les fichiers `.tex` avec nettoyage optionnel des auxiliaires et un bouton **QuickLaTeX** dans l'interface (sans passes biblio/index pour les itérations rapides). |
+| **Compiler LaTeX** | LuaLaTeX / Biber / `makeindex` | Compile les fichiers `.tex` (avec options `force_bib`, `clean_aux` et sauvegarde distante `rclone`), avec un bouton **QuickLaTeX** dans l'interface (sans passes biblio/index pour les itérations rapides). |
 | **Nouveaux PDF (Drive)** | `mdls` + `shutil` | Scanne les dossiers de téléchargement configurés, copie les PDF récents dans un dossier daté avec une check-list Markdown et mémorise la dernière synchro (`~/.doc_toolbox_pdf_scan.json`). |
 
 ### Prérequis
@@ -120,13 +122,14 @@ Tout s'exécute hors ligne sur votre machine. Ajouter un outil consiste à dépo
 * **macOS** (s'appuie sur `textutil`, `osascript`, `mdls`, `sips` et `iconutil`)
 * **Python 3.12 ou 3.13** (`brew install python@3.12` recommandé pour profiter des binaires précompilés)
 * **qpdf** (`brew install qpdf`)
-* **Distribution TeX / LuaLaTeX** *(optionnel, uniquement pour la compilation LaTeX)*
+* **Distribution TeX / LuaLaTeX** *(optionnel, uniquement pour la compilation LaTeX ; `compile_latex.py` ajoute automatiquement `/Library/TeX/texbin`, `/opt/homebrew/bin` et `/usr/local/bin` au `PATH` s'ils existent)*
 * **Skim** *(optionnel, uniquement pour le module d'annotations Skim)*
+* **rclone** *(optionnel, uniquement pour la sauvegarde distante Google Drive dans les options LaTeX)*
 
 ### Installation
 
 ```bash
-git clone [https://github.com/m-bertrand/doc-toolbox.git](https://github.com/m-bertrand/doc-toolbox.git)
+git clone https://github.com/m-bertrand/doc-toolbox.git
 cd doc-toolbox
 ./install_app.sh
 ```
@@ -150,6 +153,7 @@ Pour lancer l'interface directement depuis le terminal sans créer de lanceur :
 * **Verrouillage pendant l'exécution :** durant un traitement (`WorkerThread`), la sélection d'outil, l'édition de la liste, le glisser-déposer et les options sont verrouillés ; le journal affiche un bilan `OK / erreur(s)`.
 * **Réinitialisation du dossier de sortie :** changer d'outil efface le dernier dossier de sortie et désactive *Ouvrir le dossier* jusqu'à la prochaine exécution avec dossier retourné.
 * **Avertissement d'extensions :** l'ajout ou l'exécution de fichiers hors extensions déclarées signale un avertissement dans le journal sans bloquer le traitement.
+* **Action QuickLaTeX :** affichée pour l'outil de compilation LaTeX afin de lancer une passe unique rapide `lualatex` (`quick_mode=True`, `no_bib=True`, `no_idx=True`).
 
 ### Structure du projet
 
@@ -183,3 +187,4 @@ doc-toolbox/
 * **Autorisation Skim :** lors de la première utilisation d'*Annotations Skim*, acceptez la demande d'automatisation macOS (*Réglages Système → Confidentialité et sécurité → Automatisation*).
 * **Icône sur un nouveau clone :** `AppIcon.icns` étant ignoré par `.gitignore`, placez un `icon.png` carré à la racine avant de lancer `./install_app.sh`.
 * **Erreur au lancement :** consultez le fichier `error.log` généré à la racine du dépôt.
+``````[cite: 1, 3, 4, 5, 6]
