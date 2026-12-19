@@ -88,10 +88,14 @@ class FileDropList(QListWidget):
         if event.source() == self:
             super().dropEvent(event)
         elif event.mimeData().hasUrls():
+            added = []
             for url in event.mimeData().urls():
                 local = url.toLocalFile()
                 if local and Path(local).is_file():
                     self.add_unique_file(local)
+                    added.append(local)
+            if added and self.window() and hasattr(self.window(), "_warn_unsupported_files"):
+                self.window()._warn_unsupported_files(added)
             event.acceptProposedAction()
 
     def keyPressEvent(self, event: QKeyEvent):
@@ -122,7 +126,7 @@ class FileDropList(QListWidget):
 
 class WorkerThread(QThread):
     log_signal = Signal(str)
-    finished_signal = Signal(str)
+    finished_signal = Signal(str, int, int)
 
     def __init__(self, runner, files: list[str], options: dict, mode: str = "per_file"):
         super().__init__()
@@ -133,12 +137,16 @@ class WorkerThread(QThread):
 
     def run(self):
         last_folder = ""
+        ok_count = 0
+        err_count = 0
         if self.mode == "batch":
             try:
                 folder = self.runner(self.files, self.options, self.log_signal.emit)
                 if folder:
                     last_folder = str(folder)
+                ok_count = 1
             except Exception as exc:
+                err_count = 1
                 self.log_signal.emit(f"Erreur : {exc}")
         else:
             for f in self.files:
@@ -146,9 +154,11 @@ class WorkerThread(QThread):
                     folder = self.runner(f, self.options, self.log_signal.emit)
                     if folder:
                         last_folder = str(folder)
+                    ok_count += 1
                 except Exception as exc:
+                    err_count += 1
                     self.log_signal.emit(f"Erreur sur {Path(f).name} : {exc}")
-        self.finished_signal.emit(last_folder)
+        self.finished_signal.emit(last_folder, ok_count, err_count)
 
 
 class ToolboxWindow(QMainWindow):
@@ -198,18 +208,18 @@ class ToolboxWindow(QMainWindow):
         right.addWidget(self.file_list)
 
         file_btns = QHBoxLayout()
-        btn_add = QPushButton("Ajouter...")
-        btn_add.clicked.connect(self._browse_files)
-        btn_up = QPushButton("Monter")
-        btn_up.clicked.connect(lambda: self.file_list.move_selected(-1))
-        btn_down = QPushButton("Descendre")
-        btn_down.clicked.connect(lambda: self.file_list.move_selected(1))
-        btn_remove = QPushButton("Retirer")
-        btn_remove.clicked.connect(self.file_list.remove_selected)
-        btn_clear = QPushButton("Tout vider")
-        btn_clear.clicked.connect(self.file_list.clear)
+        self.btn_add = QPushButton("Ajouter...")
+        self.btn_add.clicked.connect(self._browse_files)
+        self.btn_up = QPushButton("Monter")
+        self.btn_up.clicked.connect(lambda: self.file_list.move_selected(-1))
+        self.btn_down = QPushButton("Descendre")
+        self.btn_down.clicked.connect(lambda: self.file_list.move_selected(1))
+        self.btn_remove = QPushButton("Retirer")
+        self.btn_remove.clicked.connect(self.file_list.remove_selected)
+        self.btn_clear = QPushButton("Tout vider")
+        self.btn_clear.clicked.connect(self.file_list.clear)
 
-        for btn in (btn_add, btn_up, btn_down, btn_remove, btn_clear):
+        for btn in (self.btn_add, self.btn_up, self.btn_down, self.btn_remove, self.btn_clear):
             file_btns.addWidget(btn)
         file_btns.addStretch()
         right.addLayout(file_btns)
@@ -245,6 +255,8 @@ class ToolboxWindow(QMainWindow):
         self.current_tool = TOOLS[row]
         self.title_label.setText(self.current_tool["name"])
         self.desc_label.setText(self.current_tool["description"])
+        self.last_output_folder = ""
+        self.open_folder_btn.setEnabled(False)
 
         while self.options_layout.rowCount():
             self.options_layout.removeRow(0)
@@ -304,7 +316,8 @@ class ToolboxWindow(QMainWindow):
             self.log_box.append("Ajoute d'abord au moins un fichier.")
             return
 
-        self.run_btn.setEnabled(False)
+        self._warn_unsupported_files(files)
+        self._set_busy(True)
         suffix = f" ({len(files)} fichier(s))" if files else ""
         self.log_box.append(f"--- {self.current_tool['name']}{suffix} ---")
         options = self._collect_options()
@@ -315,12 +328,31 @@ class ToolboxWindow(QMainWindow):
         self.worker.finished_signal.connect(self._on_finished)
         self.worker.start()
 
-    def _on_finished(self, folder: str):
-        self.run_btn.setEnabled(True)
+    def _set_busy(self, busy: bool):
+        self.run_btn.setEnabled(not busy)
+        self.tool_list.setEnabled(not busy)
+        self.file_list.setAcceptDrops(not busy)
+        for w in (self.btn_add, self.btn_up, self.btn_down, self.btn_remove, self.btn_clear):
+            w.setEnabled(not busy)
+        for widget in self.option_widgets.values():
+            widget.setEnabled(not busy)
+
+    def _warn_unsupported_files(self, paths: list[str]):
+        exts = {e.lower() for e in self.current_tool.get("extensions", [])}
+        if not exts:
+            return
+        outside = [Path(p).name for p in paths if Path(p).suffix.lower() not in exts]
+        if outside:
+            self.log_box.append(
+                f"Attention : extension hors liste ({', '.join(sorted(exts))}) pour : {', '.join(outside)}"
+            )
+
+    def _on_finished(self, folder: str, ok_count: int, err_count: int):
+        self._set_busy(False)
         if folder:
             self.last_output_folder = folder
             self.open_folder_btn.setEnabled(True)
-        self.log_box.append("Terminé.\n")
+        self.log_box.append(f"Terminé ({ok_count} OK, {err_count} erreur(s)).\n")
 
     def _open_last_folder(self):
         if self.last_output_folder:
