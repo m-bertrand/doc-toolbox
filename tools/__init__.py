@@ -4,6 +4,8 @@ from . import (
     merge_pdf,
     skim_annotations,
     split_pdf,
+    compile_latex,
+    convert_doc,
     split_spreads,
     unlock_clean_pdf,
 )
@@ -199,6 +201,29 @@ from . import scan_recent_pdfs
 
 TOOLS = [
     *TOOLS,
+    {
+        "id": "compile_latex",
+        "name": "Compiler LaTeX (LuaLaTeX)",
+        "description": "Compile un .tex avec lualatex, biber (si .bcf), makeindex (si .idx) et sauvegarde optionnelle sur Drive via rclone.",
+        "extensions": [".tex"],
+        "mode": "per_file",
+        "runner": compile_latex.run,
+        "options": [
+            {
+                "key": "save_drive",
+                "label": "Sauvegarder sur Google Drive (rclone)",
+                "type": "bool",
+                "default": False,
+            },
+            {
+                "key": "remote_root",
+                "label": "Dossier distant rclone",
+                "type": "str",
+                "default": "gdrive:Sauvegardes_textes_recherche",
+            },
+        ],
+    },
+    {"id":"convert_doc","name":"Convertir un document","description":"Convertit PDF, Markdown, HTML, RTF ou TEX vers EPUB, DOCX, HTML ou TXT.","extensions":[".pdf",".md",".html",".htm",".rtf",".tex",".txt"],"mode":"per_file","runner":convert_doc.run,"options":[{"key":"format","label":"Format cible","type":"choice","choices":["epub","docx","html","txt"],"default":"epub"},{"key":"toc","label":"Inclure une table des matières","type":"bool","default":True}]},
     {
         "name": "Nouveaux PDF (Drive)",
         "description": (
