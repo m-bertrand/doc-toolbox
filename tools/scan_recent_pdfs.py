@@ -14,6 +14,8 @@ WATCH_FOLDERS: list[tuple[str, str, Path]] = [
     ("scan_recherche", "Recherche", Path("/Users/mathisbertrand/Downloads/Recherche")),
 ]
 
+TARGET_EXTENSIONS: set[str] = {".pdf", ".skim"}
+
 STATE_FILE = Path.home() / ".doc_toolbox_pdf_scan.json"
 DOWNLOADS_DIR = Path.home() / "Downloads"
 
@@ -138,16 +140,17 @@ def _get_file_date(path: Path, date_mode: str, added_map: dict[Path, datetime]) 
     return max(mtime, birthtime), "repli modif./création"
 
 
-def _collect_pdfs(root: Path) -> list[Path]:
-    pdfs: list[Path] = []
+def _collect_files(root: Path, extensions: set[str] = TARGET_EXTENSIONS) -> list[Path]:
+    files: list[Path] = []
+    allowed = {ext.lower() for ext in extensions}
     for p in root.rglob("*"):
-        if not p.is_file() or p.suffix.lower() != ".pdf":
+        if not p.is_file() or p.suffix.lower() not in allowed:
             continue
         rel_parts = p.relative_to(root).parts
         if any(part.startswith(".") for part in rel_parts):
             continue
-        pdfs.append(p)
-    return pdfs
+        files.append(p)
+    return files
 
 
 def _sanitize_folder_name(name: str) -> str:
@@ -165,6 +168,9 @@ def run(file_paths: list[str], options: dict, log) -> str:
     export_md = options.get("export_md", True)
     save_marker = options.get("save_marker", False)
 
+    raw_exts = options.get("extensions")
+    extensions = {e.lower() if e.startswith(".") else f".{e.lower()}" for e in raw_exts} if raw_exts else TARGET_EXTENSIONS
+
     selected_folders = [
         (label, folder)
         for key, label, folder in WATCH_FOLDERS
@@ -179,34 +185,37 @@ def run(file_paths: list[str], options: dict, log) -> str:
 
     all_findings: dict[str, dict[str, list[dict]]] = {}
     total_count = 0
+    ext_counts: defaultdict[str, int] = defaultdict(int)
 
     for label, root in selected_folders:
         if not root.exists():
             log(f"Attention : dossier introuvable ({root})")
             continue
 
-        pdfs = _collect_pdfs(root)
-        added_map = _get_macos_date_added_map(pdfs) if date_mode == DATE_MODE_ADDED and pdfs else {}
+        files = _collect_files(root, extensions)
+        added_map = _get_macos_date_added_map(files) if date_mode == DATE_MODE_ADDED and files else {}
 
         grouped: dict[str, list[dict]] = defaultdict(list)
         folder_count = 0
 
-        for pdf in pdfs:
+        for file_path in files:
             try:
-                file_dt, source_tag = _get_file_date(pdf, date_mode, added_map)
-                size_bytes = pdf.stat().st_size
+                file_dt, source_tag = _get_file_date(file_path, date_mode, added_map)
+                size_bytes = file_path.stat().st_size
             except OSError:
                 continue
 
             if file_dt >= since_dt:
-                rel_path = pdf.relative_to(root)
-                rel_parent = pdf.parent.relative_to(root)
+                rel_path = file_path.relative_to(root)
+                rel_parent = file_path.parent.relative_to(root)
                 subfolder = "(racine)" if str(rel_parent) == "." else str(rel_parent)
+                ext = file_path.suffix.lower()
                 grouped[subfolder].append(
                     {
-                        "name": pdf.name,
-                        "path": pdf,
+                        "name": file_path.name,
+                        "path": file_path,
                         "rel_path": rel_path,
+                        "ext": ext,
                         "date": file_dt,
                         "source": source_tag,
                         "size": _format_size(size_bytes),
@@ -214,12 +223,13 @@ def run(file_paths: list[str], options: dict, log) -> str:
                 )
                 folder_count += 1
                 total_count += 1
+                ext_counts[ext] += 1
 
         all_findings[label] = grouped
-        log(f"\n=== {label} ({folder_count} PDF trouvé(s) sur {len(pdfs)} scannés) ===")
+        log(f"\n=== {label} ({folder_count} fichier(s) trouvé(s) sur {len(files)} scannés) ===")
 
         if not grouped:
-            log("  Aucun nouveau PDF.")
+            log("  Aucun nouveau fichier.")
             continue
 
         for subfolder in sorted(grouped.keys()):
@@ -229,14 +239,16 @@ def run(file_paths: list[str], options: dict, log) -> str:
                 d_str = item["date"].strftime("%d/%m/%Y %H:%M")
                 log(f"    • {d_str} — {item['name']} ({item['size']})")
 
-    log(f"\nTotal : {total_count} PDF trouvé(s).")
+    summary_parts = [f"{ext_counts[e]} {e}" for e in sorted(ext_counts.keys()) if ext_counts[e] > 0]
+    summary_suffix = f" ({', '.join(summary_parts)})" if summary_parts else ""
+    log(f"\nTotal : {total_count} fichier(s) trouvé(s){summary_suffix}.")
 
     output_folder = ""
     staging_dir: Path | None = None
 
     if copy_to_folder:
         if total_count == 0:
-            log("Aucun PDF à copier : aucun dossier créé.")
+            log("Aucun fichier à copier : aucun dossier créé.")
         else:
             staging_dir = DOWNLOADS_DIR / staging_name
             copied = 0
@@ -247,23 +259,23 @@ def run(file_paths: list[str], options: dict, log) -> str:
                         dest.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copy2(item["path"], dest)
                         copied += 1
-            log(f"{copied} PDF copié(s) dans : {staging_dir}")
+            log(f"{copied} fichier(s) copié(s) dans : {staging_dir}")
             output_folder = str(staging_dir)
 
     if export_md:
         if staging_dir is not None:
-            report_path = staging_dir / "00_liste_pdfs.md"
+            report_path = staging_dir / "00_liste_fichiers.md"
         else:
             today_str = date.today().strftime("%Y-%m-%d")
-            report_path = DOWNLOADS_DIR / f"pdfs_a_envoyer_drive_{today_str}.md"
+            report_path = DOWNLOADS_DIR / f"fichiers_a_envoyer_drive_{today_str}.md"
             output_folder = str(DOWNLOADS_DIR)
 
         lines = [
-            f"# Nouveaux PDF depuis le {since_dt.strftime('%d/%m/%Y')}",
+            f"# Nouveaux fichiers (PDF / Skim) depuis le {since_dt.strftime('%d/%m/%Y')}",
             "",
             f"- **Scan effectué le** : {datetime.now().strftime('%d/%m/%Y à %H:%M')}",
             f"- **Critère de date** : {date_mode}",
-            f"- **Total trouvé** : {total_count} PDF",
+            f"- **Total trouvé** : {total_count} fichier(s){summary_suffix}",
             "",
         ]
 
@@ -272,7 +284,7 @@ def run(file_paths: list[str], options: dict, log) -> str:
             lines.append(f"## {label} ({count})")
             lines.append("")
             if not grouped:
-                lines.append("_Aucun nouveau PDF._")
+                lines.append("_Aucun nouveau fichier._")
                 lines.append("")
                 continue
 

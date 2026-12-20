@@ -1,11 +1,12 @@
 from . import (
-    doc_to_md,
-    extract_pages,
-    merge_pdf,
-    skim_annotations,
-    split_pdf,
+    backup_critical_rclone,
     compile_latex,
     convert_doc,
+    extract_pages,
+    merge_pdf,
+    scan_recent_pdfs,
+    skim_annotations,
+    split_pdf,
     split_spreads,
     unlock_clean_pdf,
 )
@@ -180,28 +181,6 @@ TOOLS = [
         ],
     },
     {
-        "id": "doc_to_md",
-        "name": "Convertir en Markdown",
-        "description": "Convertit des fichiers PDF ou RTF en Markdown en préservant la mise en forme.",
-        "extensions": [".pdf", ".rtf", ".md", ".markdown"],
-        "mode": "per_file",
-        "runner": doc_to_md.run,
-        "options": [
-            {
-                "key": "keep_styles",
-                "label": "Conserver gras, italique, soulignement et couleurs",
-                "type": "bool",
-                "default": True,
-            }
-        ],
-    },
-]
-
-from . import scan_recent_pdfs
-
-TOOLS = [
-    *TOOLS,
-    {
         "id": "compile_latex",
         "name": "Compiler LaTeX (LuaLaTeX)",
         "description": "Compile un .tex avec lualatex, biber (si .bcf), makeindex (si .idx) et sauvegarde optionnelle sur Drive via rclone.",
@@ -224,8 +203,44 @@ TOOLS = [
             },
         ],
     },
-    {"id":"convert_doc","name":"Convertir un document","description":"Convertit PDF, Markdown, HTML, RTF ou TEX vers EPUB, DOCX, HTML ou TXT.","extensions":[".pdf",".md",".html",".htm",".rtf",".tex",".txt"],"mode":"per_file","runner":convert_doc.run,"options":[{"key":"format","label":"Format cible","type":"choice","choices":["epub","docx","html","txt"],"default":"epub"},{"key":"toc","label":"Inclure une table des matières","type":"bool","default":True}]},
     {
+        "id": "convert_doc",
+        "name": "Convertir un document",
+        "description": "Convertit PDF, Markdown, HTML, RTF, TEX ou TXT vers MD, EPUB, DOCX, HTML ou TXT.",
+        "extensions": [".pdf", ".md", ".markdown", ".html", ".htm", ".rtf", ".tex", ".txt"],
+        "mode": "per_file",
+        "runner": convert_doc.run,
+        "options": [
+            {
+                "key": "source_format",
+                "label": "Format d'origine",
+                "type": "choice",
+                "choices": ["auto", "pdf", "rtf", "md", "html", "tex", "txt"],
+                "default": "auto",
+            },
+            {
+                "key": "format",
+                "label": "Format cible",
+                "type": "choice",
+                "choices": ["md", "epub", "docx", "html", "txt"],
+                "default": "md",
+            },
+            {
+                "key": "keep_styles",
+                "label": "Conserver gras, italique, soulignement et couleurs (MD)",
+                "type": "bool",
+                "default": True,
+            },
+            {
+                "key": "toc",
+                "label": "Inclure une table des matières",
+                "type": "bool",
+                "default": True,
+            },
+        ],
+    },
+    {
+        "id": "scan_recent_pdfs",
         "name": "Nouveaux PDF (Drive)",
         "description": (
             "Scanne Philosophie, SES et Recherche pour lister et copier dans un dossier dédié "
@@ -297,6 +312,41 @@ TOOLS = [
                 "type": "bool",
                 "default": False,
             },
+        ],
+    },
+    {
+        "id": "backup_critical_rclone",
+        "name": "Coffre critique (Drive)",
+        "description": (
+            "Sauvegarde incrémentale via rclone copy (sans suppression) des annotations .skim, "
+            "fiches, copies, rapports, travaux perso et sources .tex/.md vers un dossier dédié Drive."
+        ),
+        "runner": backup_critical_rclone.run,
+        "mode": "batch",
+        "allow_empty_files": True,
+        "extensions": [".skim", ".md", ".tex", ".bib", ".rtf", ".rtfd"],
+        "options": [
+            {"key": "dry_run", "type": "bool", "label": "Essai à blanc (--dry-run, recommandé)", "default": True},
+            {"key": "remote", "type": "str", "label": "Remote rclone", "default": "gdrive:", "placeholder": "gdrive:"},
+            {
+                "key": "remote_base",
+                "type": "str",
+                "label": "Dossier cible Drive",
+                "default": "Sauvegardes_Downloads_Critiques",
+            },
+            {"key": "scan_philo", "type": "bool", "label": "Inclure Philosophie", "default": True},
+            {"key": "scan_ses", "type": "bool", "label": "Inclure SES", "default": True},
+            {"key": "scan_recherche", "type": "bool", "label": "Inclure Recherche", "default": True},
+            {
+                "key": "filter_file",
+                "type": "str",
+                "label": "Fichier filtre optionnel",
+                "default": "",
+                "placeholder": "~/.config/rclone/filters-critique.txt",
+            },
+            {"key": "transfers", "type": "int", "label": "Transferts parallèles", "min": 1, "max": 16, "default": 4},
+            {"key": "checkers", "type": "int", "label": "Checkers parallèles", "min": 1, "max": 32, "default": 8},
+            {"key": "fast_list", "type": "bool", "label": "Utiliser --fast-list", "default": True},
         ],
     },
 ]

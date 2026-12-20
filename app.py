@@ -18,7 +18,9 @@ from PySide6.QtWidgets import (
     QListWidget,
     QMainWindow,
     QPushButton,
+    QScrollArea,
     QSpinBox,
+    QSplitter,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -28,6 +30,81 @@ from tools import TOOLS
 
 APP_NAME = os.environ.get("DOCTOOLBOX_NAME", "Doc Toolbox")
 ICON_PATH = Path(__file__).parent / "AppIcon.icns"
+
+STYLESHEET = """
+QMainWindow, QWidget {
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+    font-size: 13px;
+}
+QListWidget#toolList {
+    border: 1px solid palette(mid);
+    border-radius: 8px;
+    padding: 6px;
+    background: palette(base);
+}
+QListWidget#toolList::item {
+    padding: 7px 10px;
+    border-radius: 6px;
+    margin: 1px 0;
+}
+QListWidget#toolList::item:selected {
+    background: #2563eb;
+    color: #ffffff;
+    font-weight: 600;
+}
+QListWidget#fileList {
+    border: 1px dashed palette(mid);
+    border-radius: 8px;
+    padding: 4px;
+    background: palette(base);
+}
+QScrollArea#optionsScroll {
+    border: 1px solid palette(mid);
+    border-radius: 8px;
+    background: palette(base);
+}
+QTextEdit#logBox {
+    border: 1px solid palette(mid);
+    border-radius: 8px;
+    padding: 8px;
+    font-family: "SF Mono", Menlo, Monaco, monospace;
+    font-size: 12px;
+    background: palette(base);
+}
+QLabel#titleLabel {
+    font-size: 19px;
+    font-weight: 700;
+}
+QLabel#metaBadge {
+    padding: 2px 8px;
+    border-radius: 10px;
+    border: 1px solid palette(mid);
+    font-size: 11px;
+    color: palette(mid);
+}
+QPushButton {
+    padding: 5px 11px;
+    border-radius: 6px;
+    border: 1px solid palette(mid);
+    background: palette(button);
+}
+QPushButton:hover {
+    border-color: #2563eb;
+}
+QPushButton#runBtn {
+    background: #2563eb;
+    color: #ffffff;
+    border: none;
+    font-weight: 600;
+}
+QPushButton#runBtn:hover {
+    background: #1d4ed8;
+}
+QPushButton#runBtn:disabled {
+    background: #93c5fd;
+    color: #eff6ff;
+}
+"""
 
 
 def set_macos_app_name(name: str):
@@ -63,14 +140,17 @@ def set_macos_app_name(name: str):
 
 
 class FileDropList(QListWidget):
+    changed = Signal()
+
     def __init__(self):
         super().__init__()
+        self.setObjectName("fileList")
         self.setAcceptDrops(True)
         self.setDragEnabled(True)
         self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.setAlternatingRowColors(True)
-        self.setMinimumHeight(130)
+        self.setMinimumHeight(96)
 
     def dragEnterEvent(self, event: QDragEnterEvent):
         if event.source() == self:
@@ -87,15 +167,18 @@ class FileDropList(QListWidget):
     def dropEvent(self, event: QDropEvent):
         if event.source() == self:
             super().dropEvent(event)
+            self.changed.emit()
         elif event.mimeData().hasUrls():
             added = []
             for url in event.mimeData().urls():
                 local = url.toLocalFile()
                 if local and Path(local).is_file():
-                    self.add_unique_file(local)
-                    added.append(local)
-            if added and self.window() and hasattr(self.window(), "_warn_unsupported_files"):
-                self.window()._warn_unsupported_files(added)
+                    if self.add_unique_file(local):
+                        added.append(local)
+            if added:
+                self.changed.emit()
+                if self.window() and hasattr(self.window(), "_warn_unsupported_files"):
+                    self.window()._warn_unsupported_files(added)
             event.acceptProposedAction()
 
     def keyPressEvent(self, event: QKeyEvent):
@@ -104,14 +187,20 @@ class FileDropList(QListWidget):
         else:
             super().keyPressEvent(event)
 
-    def add_unique_file(self, path: str):
-        existing = [self.item(i).text() for i in range(self.count())]
+    def add_unique_file(self, path: str) -> bool:
+        existing = {self.item(i).text() for i in range(self.count())}
         if path not in existing:
             self.addItem(path)
+            return True
+        return False
 
     def remove_selected(self):
+        removed = False
         for item in self.selectedItems():
             self.takeItem(self.row(item))
+            removed = True
+        if removed:
+            self.changed.emit()
 
     def move_selected(self, delta: int):
         row = self.currentRow()
@@ -122,6 +211,7 @@ class FileDropList(QListWidget):
             item = self.takeItem(row)
             self.insertItem(target, item)
             self.setCurrentRow(target)
+            self.changed.emit()
 
 
 class WorkerThread(QThread):
@@ -165,7 +255,7 @@ class ToolboxWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(APP_NAME)
-        self.resize(840, 600)
+        self.resize(960, 700)
         self.current_tool = TOOLS[0]
         self.option_widgets: dict = {}
         self.last_output_folder = ""
@@ -182,6 +272,7 @@ class ToolboxWindow(QMainWindow):
         root.setSpacing(14)
 
         self.tool_list = QListWidget()
+        self.tool_list.setObjectName("toolList")
         self.tool_list.setFixedWidth(220)
         for tool in TOOLS:
             self.tool_list.addItem(tool["name"])
@@ -192,20 +283,38 @@ class ToolboxWindow(QMainWindow):
         right.setSpacing(10)
         root.addLayout(right, 1)
 
+        header = QHBoxLayout()
         self.title_label = QLabel()
-        self.title_label.setStyleSheet("font-size: 18px; font-weight: 600;")
-        right.addWidget(self.title_label)
+        self.title_label.setObjectName("titleLabel")
+        self.mode_badge = QLabel()
+        self.mode_badge.setObjectName("metaBadge")
+        header.addWidget(self.title_label)
+        header.addStretch()
+        header.addWidget(self.mode_badge)
+        right.addLayout(header)
 
         self.desc_label = QLabel()
         self.desc_label.setWordWrap(True)
-        self.desc_label.setStyleSheet("color: #666;")
+        self.desc_label.setStyleSheet("color: palette(mid);")
         right.addWidget(self.desc_label)
 
-        drop_hint = QLabel("Glissez-déposez vos fichiers ci-dessous (vous pouvez aussi les réordonner à la souris) :")
-        right.addWidget(drop_hint)
+        self.files_panel = QWidget()
+        files_layout = QVBoxLayout(self.files_panel)
+        files_layout.setContentsMargins(0, 0, 0, 0)
+        files_layout.setSpacing(6)
+
+        files_top = QHBoxLayout()
+        self.drop_hint = QLabel("Fichiers (glisser-déposer ou réordonner) :")
+        self.file_count_label = QLabel("0 fichier")
+        self.file_count_label.setStyleSheet("color: palette(mid);")
+        files_top.addWidget(self.drop_hint)
+        files_top.addStretch()
+        files_top.addWidget(self.file_count_label)
+        files_layout.addLayout(files_top)
 
         self.file_list = FileDropList()
-        right.addWidget(self.file_list)
+        self.file_list.changed.connect(self._update_file_count)
+        files_layout.addWidget(self.file_list)
 
         file_btns = QHBoxLayout()
         self.btn_add = QPushButton("Ajouter...")
@@ -217,33 +326,71 @@ class ToolboxWindow(QMainWindow):
         self.btn_remove = QPushButton("Retirer")
         self.btn_remove.clicked.connect(self.file_list.remove_selected)
         self.btn_clear = QPushButton("Tout vider")
-        self.btn_clear.clicked.connect(self.file_list.clear)
+        self.btn_clear.clicked.connect(self._clear_files)
 
         for btn in (self.btn_add, self.btn_up, self.btn_down, self.btn_remove, self.btn_clear):
             file_btns.addWidget(btn)
         file_btns.addStretch()
-        right.addLayout(file_btns)
+        files_layout.addLayout(file_btns)
+        right.addWidget(self.files_panel)
 
-        options_frame = QFrame()
-        options_frame.setFrameShape(QFrame.Shape.StyledPanel)
-        self.options_layout = QFormLayout(options_frame)
-        self.options_layout.setContentsMargins(10, 10, 10, 10)
-        right.addWidget(options_frame)
+        splitter = QSplitter(Qt.Orientation.Vertical)
+        splitter.setChildrenCollapsible(False)
+
+        options_scroll = QScrollArea()
+        options_scroll.setObjectName("optionsScroll")
+        options_scroll.setWidgetResizable(True)
+        options_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        options_container = QWidget()
+        self.options_layout = QFormLayout(options_container)
+        self.options_layout.setContentsMargins(12, 12, 12, 12)
+        self.options_layout.setSpacing(8)
+        options_scroll.setWidget(options_container)
+        splitter.addWidget(options_scroll)
+
+        log_panel = QWidget()
+        log_layout = QVBoxLayout(log_panel)
+        log_layout.setContentsMargins(0, 4, 0, 0)
+        log_layout.setSpacing(5)
+
+        log_header = QHBoxLayout()
+        log_label = QLabel("Journal")
+        log_label.setStyleSheet("font-weight: 600;")
+        self.clear_log_btn = QPushButton("Effacer")
+        self.clear_log_btn.setFixedWidth(78)
+        self.clear_log_btn.clicked.connect(self.log_box.clear if hasattr(self, "log_box") else lambda: None)
+        log_header.addWidget(log_label)
+        log_header.addStretch()
+        log_header.addWidget(self.clear_log_btn)
+        log_layout.addLayout(log_header)
+
+        self.log_box = QTextEdit()
+        self.log_box.setObjectName("logBox")
+        self.log_box.setReadOnly(True)
+        self.log_box.setPlaceholderText("Le journal d'exécution apparaîtra ici...")
+        self.log_box.setMinimumHeight(140)
+        self.clear_log_btn.clicked.disconnect()
+        self.clear_log_btn.clicked.connect(self.log_box.clear)
+        log_layout.addWidget(self.log_box)
+        splitter.addWidget(log_panel)
+
+        splitter.setSizes([250, 230])
+        right.addWidget(splitter, 1)
 
         action_row = QHBoxLayout()
         self.run_btn = QPushButton("Exécuter")
-        self.run_btn.setMinimumHeight(34)
+        self.run_btn.setObjectName("runBtn")
+        self.run_btn.setMinimumHeight(36)
         self.run_btn.clicked.connect(self._run_tool)
 
         self.quick_latex_btn = QPushButton("QuickLaTeX")
-        self.quick_latex_btn.setMinimumHeight(34)
+        self.quick_latex_btn.setMinimumHeight(36)
         self.quick_latex_btn.setVisible(False)
         self.quick_latex_btn.clicked.connect(self._run_quick_latex)
 
         self.open_folder_btn = QPushButton("Ouvrir le dossier")
+        self.open_folder_btn.setMinimumHeight(36)
         self.open_folder_btn.setEnabled(False)
-        is_latex = self.current_tool.get("id") == "compile_latex" or self.current_tool.get("runner") == getattr(__import__("tools.compile_latex", fromlist=["run"]), "run", None)
-        self.quick_latex_btn.setVisible(is_latex)
         self.open_folder_btn.clicked.connect(self._open_last_folder)
 
         action_row.addWidget(self.run_btn, 1)
@@ -251,20 +398,32 @@ class ToolboxWindow(QMainWindow):
         action_row.addWidget(self.open_folder_btn)
         right.addLayout(action_row)
 
-        self.log_box = QTextEdit()
-        self.log_box.setReadOnly(True)
-        self.log_box.setPlaceholderText("Le journal d'exécution apparaîtra ici...")
-        self.log_box.setMinimumHeight(110)
-        right.addWidget(self.log_box)
+    def _clear_files(self):
+        self.file_list.clear()
+        self._update_file_count()
+
+    def _update_file_count(self):
+        n = self.file_list.count()
+        self.file_count_label.setText(f"{n} fichier" if n <= 1 else f"{n} fichiers")
 
     def _on_tool_changed(self, row: int):
         if row < 0 or row >= len(TOOLS):
             return
         self.current_tool = TOOLS[row]
         self.title_label.setText(self.current_tool["name"])
+        mode = self.current_tool.get("mode", "per_file")
+        exts = ", ".join(self.current_tool.get("extensions", [])) or "tous"
+        self.mode_badge.setText(f"{mode} · {exts}")
         self.desc_label.setText(self.current_tool["description"])
         self.last_output_folder = ""
         self.open_folder_btn.setEnabled(False)
+
+        allow_empty = bool(self.current_tool.get("allow_empty_files", False))
+        is_rclone = self.current_tool.get("id") == "backup_critical_rclone"
+        self.files_panel.setVisible(not (allow_empty and is_rclone))
+
+        is_latex = self.current_tool.get("id") == "compile_latex"
+        self.quick_latex_btn.setVisible(is_latex)
 
         while self.options_layout.rowCount():
             self.options_layout.removeRow(0)
@@ -302,8 +461,10 @@ class ToolboxWindow(QMainWindow):
         exts = " ".join(f"*{e}" for e in self.current_tool.get("extensions", []))
         filt = f"Fichiers compatibles ({exts});;Tous les fichiers (*)" if exts else "Tous les fichiers (*)"
         files, _ = QFileDialog.getOpenFileNames(self, "Choisir des fichiers", str(Path.home()), filt)
-        for f in files:
-            self.file_list.add_unique_file(f)
+        added = [f for f in files if self.file_list.add_unique_file(f)]
+        if added:
+            self._update_file_count()
+            self._warn_unsupported_files(added)
 
     def _collect_options(self) -> dict:
         values = {}
@@ -318,41 +479,29 @@ class ToolboxWindow(QMainWindow):
                 values[key] = widget.currentText()
         return values
 
-    def _run_quick_latex(self):
-        files = [self.file_list.item(i).text() for i in range(self.file_list.count())]
-        if not files:
-            self.log_box.append("Ajoutez d'abord au moins un fichier .tex.")
-            return
-        options = self._collect_options()
-        options["quick_mode"] = True
-        options["no_bib"] = True
-        options["no_idx"] = True
-        self._warn_unsupported_files(files)
-        self._set_busy(True)
-        self.log_box.append(f"--- QuickLaTeX ({len(files)} fichier(s)) ---")
-        mode = self.current_tool.get("mode", "per_file")
-        self.worker = WorkerThread(self.current_tool["runner"], files, options, mode=mode)
-        self.worker.log_signal.connect(self.log_box.append)
-        self.worker.finished_signal.connect(self._on_finished)
-        self.worker.start()
-
-    def _run_tool(self):
+    def _start_worker(self, options: dict, title: str):
         files = [self.file_list.item(i).text() for i in range(self.file_list.count())]
         if not files and not self.current_tool.get("allow_empty_files", False):
             self.log_box.append("Ajoutez d'abord au moins un fichier.")
             return
-
-        self._warn_unsupported_files(files)
         self._set_busy(True)
         suffix = f" ({len(files)} fichier(s))" if files else ""
-        self.log_box.append(f"--- {self.current_tool['name']}{suffix} ---")
-        options = self._collect_options()
+        self.log_box.append(f"--- {title}{suffix} ---")
         mode = self.current_tool.get("mode", "per_file")
-
         self.worker = WorkerThread(self.current_tool["runner"], files, options, mode=mode)
         self.worker.log_signal.connect(self.log_box.append)
         self.worker.finished_signal.connect(self._on_finished)
         self.worker.start()
+
+    def _run_quick_latex(self):
+        options = self._collect_options()
+        options["quick_mode"] = True
+        options["no_bib"] = True
+        options["no_idx"] = True
+        self._start_worker(options, "QuickLaTeX")
+
+    def _run_tool(self):
+        self._start_worker(self._collect_options(), self.current_tool["name"])
 
     def _set_busy(self, busy: bool):
         self.run_btn.setEnabled(not busy)
@@ -389,6 +538,7 @@ class ToolboxWindow(QMainWindow):
 if __name__ == "__main__":
     set_macos_app_name(APP_NAME)
     app = QApplication(sys.argv)
+    app.setStyleSheet(STYLESHEET)
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)
     if ICON_PATH.exists():

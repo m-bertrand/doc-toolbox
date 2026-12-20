@@ -14,3 +14,11 @@ __pycache__/
 *.pdf
 *.rtf
 *.skim
+
+# Sauvegarde .skim perso (non publiée)
+tools/push_skims_drive.py
+skim_aliases.json
+skim_plan_fast.tsv
+skim_push_plan.tsv
+drive_tree.txt
+Skims_Stage_Unique/

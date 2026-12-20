@@ -23,6 +23,7 @@ Everything runs offline on your machine. Adding a new tool requires only a Pytho
 | **Convert to Markdown** | `PyMuPDF` + `textutil` | Converts PDF and RTF files to Markdown while preserving bold, italic, underline, and CSS colors. |
 | **Compile LaTeX** | LuaLaTeX / Biber / `makeindex` | Compiles `.tex` documents (with optional `force_bib`, `clean_aux`, and remote `rclone` backup), plus a **QuickLaTeX** button in the UI (skips bibliography/index passes for fast iteration). |
 | **Recent PDFs (Drive)** | `mdls` + `shutil` | Scans configured download folders for recent PDFs, copies them into a dated staging folder with a Markdown checklist, and remembers the last sync date (`~/.doc_toolbox_pdf_scan.json`). |
+| **Critical vault (Drive)** | `rclone` | Incremental `copy --update` backup (no deletion) of `.skim`, notes, drafts, and `.tex`/`.md` sources with dated logs; optional unless using Drive backup. |
 
 ### Requirements
 
@@ -66,12 +67,12 @@ You can also run the app directly without creating a launcher:
 
 ```text
 doc-toolbox/
-├── app.py                     # PySide6 desktop GUI
-├── install_app.sh             # One-step macOS setup & .app launcher generator
-├── requirements.txt           # Python dependencies
-├── icon.png                   # Optional custom app icon (square PNG; not tracked if ignored)
+├── app.py                     # Interface graphique PySide6
+├── install_app.sh             # Script d'installation et création du lanceur .app
+├── requirements.txt           # Dépendances Python
+├── icon.png                   # Icône personnalisée optionnelle (PNG carré)
 └── tools/
-    ├── __init__.py            # Tool registry (UI tabs and options)
+    ├── __init__.py            # Registre central des outils et de leurs options
     ├── split_pdf.py
     ├── merge_pdf.py
     ├── extract_pages.py
@@ -80,9 +81,10 @@ doc-toolbox/
     ├── skim_annotations.py
     ├── doc_to_md.py
     ├── compile_latex.py
-    └── scan_recent_pdfs.py
+    ├── compile_latex.py
+    ├── scan_recent_pdfs.py
+    └── backup_critical_rclone.py
 ```
-
 ### Extending the toolbox
 
 1. Create `tools/my_tool.py` exposing `run(file_path, options, log)` (or `run(file_paths, options, log)` for `batch` mode).
@@ -116,6 +118,7 @@ Tout s'exécute hors ligne sur votre machine. Ajouter un outil consiste à dépo
 | **Convertir en Markdown** | `PyMuPDF` + `textutil` | Convertit les fichiers PDF et RTF en Markdown en préservant le gras, l'italique, le soulignement et les couleurs CSS. |
 | **Compiler LaTeX** | LuaLaTeX / Biber / `makeindex` | Compile les fichiers `.tex` (avec options `force_bib`, `clean_aux` et sauvegarde distante `rclone`), avec un bouton **QuickLaTeX** dans l'interface (sans passes biblio/index pour les itérations rapides). |
 | **Nouveaux PDF (Drive)** | `mdls` + `shutil` | Scanne les dossiers de téléchargement configurés, copie les PDF récents dans un dossier daté avec une check-list Markdown et mémorise la dernière synchro (`~/.doc_toolbox_pdf_scan.json`). |
+| **Coffre critique (Drive)** | `rclone` | Sauvegarde incrémentale `copy --update` (sans suppression) des `.skim`, fiches, copies et sources `.tex`/`.md` avec journaux horodatés ; optionnel hors usage Drive. |
 
 ### Prérequis
 
@@ -173,7 +176,9 @@ doc-toolbox/
     ├── skim_annotations.py
     ├── doc_to_md.py
     ├── compile_latex.py
-    └── scan_recent_pdfs.py
+    ├── compile_latex.py
+    ├── scan_recent_pdfs.py
+    └── backup_critical_rclone.py
 ```
 
 ### Ajouter un nouvel outil
