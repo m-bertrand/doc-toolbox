@@ -81,7 +81,6 @@ doc-toolbox/
     ├── skim_annotations.py
     ├── doc_to_md.py
     ├── compile_latex.py
-    ├── compile_latex.py
     ├── scan_recent_pdfs.py
     └── backup_critical_rclone.py
 ```
@@ -175,7 +174,6 @@ doc-toolbox/
     ├── unlock_clean_pdf.py
     ├── skim_annotations.py
     ├── doc_to_md.py
-    ├── compile_latex.py
     ├── compile_latex.py
     ├── scan_recent_pdfs.py
     └── backup_critical_rclone.py

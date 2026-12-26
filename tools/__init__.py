@@ -1,5 +1,4 @@
 from . import (
-    backup_critical_rclone,
     compile_latex,
     convert_doc,
     extract_pages,
@@ -312,41 +311,6 @@ TOOLS = [
                 "type": "bool",
                 "default": False,
             },
-        ],
-    },
-    {
-        "id": "backup_critical_rclone",
-        "name": "Coffre critique (Drive)",
-        "description": (
-            "Sauvegarde incrémentale via rclone copy (sans suppression) des annotations .skim, "
-            "fiches, copies, rapports, travaux perso et sources .tex/.md vers un dossier dédié Drive."
-        ),
-        "runner": backup_critical_rclone.run,
-        "mode": "batch",
-        "allow_empty_files": True,
-        "extensions": [".skim", ".md", ".tex", ".bib", ".rtf", ".rtfd"],
-        "options": [
-            {"key": "dry_run", "type": "bool", "label": "Essai à blanc (--dry-run, recommandé)", "default": True},
-            {"key": "remote", "type": "str", "label": "Remote rclone", "default": "gdrive:", "placeholder": "gdrive:"},
-            {
-                "key": "remote_base",
-                "type": "str",
-                "label": "Dossier cible Drive",
-                "default": "Sauvegardes_Downloads_Critiques",
-            },
-            {"key": "scan_philo", "type": "bool", "label": "Inclure Philosophie", "default": True},
-            {"key": "scan_ses", "type": "bool", "label": "Inclure SES", "default": True},
-            {"key": "scan_recherche", "type": "bool", "label": "Inclure Recherche", "default": True},
-            {
-                "key": "filter_file",
-                "type": "str",
-                "label": "Fichier filtre optionnel",
-                "default": "",
-                "placeholder": "~/.config/rclone/filters-critique.txt",
-            },
-            {"key": "transfers", "type": "int", "label": "Transferts parallèles", "min": 1, "max": 16, "default": 4},
-            {"key": "checkers", "type": "int", "label": "Checkers parallèles", "min": 1, "max": 32, "default": 8},
-            {"key": "fast_list", "type": "bool", "label": "Utiliser --fast-list", "default": True},
         ],
     },
 ]
